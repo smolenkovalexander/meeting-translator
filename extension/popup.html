@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  body {
+    width: 240px;
+    padding: 14px;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px;
+    background: #1a1a1a;
+    color: #e0e0e0;
+  }
+  h2 {
+    font-size: 15px;
+    margin: 0 0 12px;
+    color: #fff;
+  }
+  .status {
+    font-size: 11px;
+    color: #888;
+    margin-bottom: 10px;
+  }
+  .status .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 4px;
+  }
+  .dot.on { background: #66bb6a; }
+  .dot.off { background: #ef5350; }
+  button {
+    width: 100%;
+    padding: 8px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 6px;
+  }
+  .btn-start { background: #7c4dff; color: #fff; }
+  .btn-start:hover { filter: brightness(1.2); }
+  .btn-stop { background: #ef5350; color: #fff; }
+  .btn-stop:hover { filter: brightness(1.2); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .hint {
+    font-size: 10px;
+    color: #666;
+    margin-top: 8px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<h2>Translator EN&rarr;RU</h2>
+<div class="status">
+  <span id="statusDot" class="dot off"></span>
+  <span id="statusText">Idle</span>
+</div>
+<button id="startBtn" class="btn-start">Start</button>
+<button id="stopBtn" class="btn-stop" disabled>Stop</button>
+<div class="hint">Works on any tab with English audio</div>
+<script src="popup.js"></script>
+</body>
+</html>

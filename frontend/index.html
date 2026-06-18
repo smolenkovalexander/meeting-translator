@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meeting Translator EN->RU</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --border: #333;
+    --text: #e0e0e0;
+    --dim: #888;
+    --ru: #a5d6a7;
+    --en: #4fc3f7;
+    --accent: #7c4dff;
+    --danger: #ef5350;
+    --success: #66bb6a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .header h1 { font-size: 17px; font-weight: 600; white-space: nowrap; }
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    padding: 7px 18px; border: none; border-radius: 6px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-start { background: var(--accent); color: #fff; }
+  .btn-start:hover { filter: brightness(1.2); }
+  .btn-stop { background: var(--danger); color: #fff; }
+  .btn-stop:hover { filter: brightness(1.2); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .status-row { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--dim); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 3px; }
+  .dot.on { background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .dot.off { background: var(--danger); }
+  .toggle-label { font-size: 11px; color: var(--dim); cursor: pointer; user-select: none; display: flex; align-items: center; gap: 4px; }
+  .toggle-label input { cursor: pointer; }
+
+  /* Translation area */
+  .translation-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Russian — main, always visible */
+  .ru-block {
+    flex: 1;
+  }
+  .ru-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--ru); margin-bottom: 8px; font-weight: 600;
+  }
+  .ru-text {
+    font-size: 22px;
+    line-height: 1.55;
+    color: var(--ru);
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    min-height: 60px;
+  }
+  .ru-text .cursor {
+    display: inline-block;
+    width: 2px; height: 22px;
+    background: var(--ru);
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    animation: blink 0.8s infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* English — collapsible */
+  .en-toggle {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--dim); margin-bottom: 6px; cursor: pointer;
+    font-weight: 600; user-select: none;
+  }
+  .en-toggle:hover { color: var(--en); }
+  .en-toggle .arrow { display: inline-block; transition: transform 0.2s; margin-right: 4px; }
+  .en-toggle.open .arrow { transform: rotate(90deg); }
+  .en-text {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--en);
+    opacity: 0.7;
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    max-height: 120px;
+    overflow-y: auto;
+    padding: 8px 12px;
+    background: var(--surface);
+    border-radius: 6px;
+    display: none;
+  }
+  .en-text.visible { display: block; }
+
+  /* Empty state */
+  .empty-state {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    color: var(--dim); font-size: 15px; text-align: center; line-height: 1.7;
+  }
+
+  /* Footer */
+  .footer {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 6px 20px;
+    font-size: 10px;
+    color: var(--dim);
+    display: flex;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  /* Scrollbar */
+  .translation-area::-webkit-scrollbar { width: 5px; }
+  .translation-area::-webkit-scrollbar-track { background: transparent; }
+  .translation-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 600px) {
+    .header { flex-direction: column; gap: 6px; }
+    .ru-text { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Translator <span style="color:var(--en)">EN</span>&rarr;<span style="color:var(--ru)">RU</span></h1>
+  <div class="controls">
+    <button id="startBtn" class="btn btn-start" onclick="startTranslator()">Start</button>
+    <button id="stopBtn" class="btn btn-stop" onclick="stopTranslator()" disabled>Stop</button>
+  </div>
+  <div class="status-row">
+    <span><span id="capDot" class="dot off"></span>Capture</span>
+    <span><span id="gemDot" class="dot off"></span>Gemini</span>
+    <label class="toggle-label">
+      <input type="checkbox" id="showEnCheck" onchange="toggleEnglish()"> EN text
+    </label>
+    <span id="latency" style="color:var(--dim)"></span>
+  </div>
+</div>
+
+<div class="translation-area" id="transArea">
+  <div class="empty-state" id="emptyState">
+    <div>
+      <div style="font-size:40px;margin-bottom:10px">&#127897;</div>
+      <div>Click <strong>Start</strong> and share a Chrome Tab with audio</div>
+      <div style="font-size:12px;margin-top:8px;color:var(--dim)">
+        Works with Teams Web, Google Meet, YouTube etc.
+      </div>
+    </div>
+  </div>
+
+  <div class="ru-block" id="ruBlock" style="display:none">
+    <div class="ru-label">Russian</div>
+    <div class="ru-text" id="ruText"><span class="cursor"></span></div>
+  </div>
+
+  <div id="enBlock" style="display:none">
+    <div class="en-toggle" id="enToggle" onclick="toggleEnglish()">
+      <span class="arrow">&#9654;</span> English (original)
+    </div>
+    <div class="en-text" id="enText"></div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>Gemini 3.5 Live Translate &middot; AudioWorklet &middot; 8ms buffer</span>
+  <span id="chunkInfo"></span>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+let ws = null;
+let running = false;
+let mediaStream = null;
+let audioContext = null;
+let workletNode = null;
+let showEn = false;
+const SAMPLE_RATE = 16000;
+const CHUNK_SIZE = 128;  // AudioWorklet: 128 samples = 8ms at 16kHz
+
+// Accumulated text buffers
+let ruBuffer = '';
+let enBuffer = '';
+let sentChunks = 0;
+let receivedResults = 0;
+
+const transArea = document.getElementById('transArea');
+const emptyState = document.getElementById('emptyState');
+const ruBlock = document.getElementById('ruBlock');
+const ruText = document.getElementById('ruText');
+const enBlock = document.getElementById('enBlock');
+const enText = document.getElementById('enText');
+const enToggle = document.getElementById('enToggle');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const capDot = document.getElementById('capDot');
+const gemDot = document.getElementById('gemDot');
+const latencyEl = document.getElementById('latency');
+const chunkInfo = document.getElementById('chunkInfo');
+const showEnCheck = document.getElementById('showEnCheck');
+
+// ---------------------------------------------------------------------------
+// Audio capture via AudioWorklet (ultra-low latency)
+// ---------------------------------------------------------------------------
+async function startAudioCapture() {
+  try {
+    console.log('[Audio] Opening share dialog...');
+    mediaStream = await navigator.mediaDevices.getDisplayMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      video: true
+    });
+
+    const videoTrack = mediaStream.getVideoTracks()[0];
+    if (videoTrack) {
+      const hv = document.createElement('video');
+      hv.srcObject = new MediaStream([videoTrack]);
+      hv.play().catch(() => {});
+      hv.style.display = 'none';
+      document.body.appendChild(hv);
+    }
+
+    const audioTracks = mediaStream.getAudioTracks();
+    if (audioTracks.length === 0) {
+      throw new Error('No audio track. Select a Chrome Tab (not screen/window) and enable "Share audio".');
+    }
+    console.log('[Audio] Track:', audioTracks[0].label);
+
+    // AudioContext + AudioWorklet
+    audioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
+    await audioContext.audioWorklet.addModule('audio-processor.js');
+
+    const source = audioContext.createMediaStreamSource(mediaStream);
+    workletNode = new AudioWorkletNode(audioContext, 'capture-processor');
+
+    // Receive PCM from AudioWorklet thread -> send via WebSocket
+    workletNode.port.onmessage = (event) => {
+      if (!running || !ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(event.data);  // Int16Array buffer -> binary
+      sentChunks++;
+    };
+
+    source.connect(workletNode);
+    // workletNode doesn't need to connect to destination for capture
+
+    capDot.className = 'dot on';
+    console.log('[Audio] AudioWorklet running, buffer:', CHUNK_SIZE, 'samples');
+
+  } catch (e) {
+    console.error('[Audio] Error:', e.name, e.message);
+    let msg = e.message;
+    if (e.name === 'NotAllowedError') msg = 'Dialog cancelled. Try again and select a Chrome Tab.';
+    if (e.name === 'NotFoundError') msg = 'No source found. Select a Chrome Tab with audio enabled.';
+    alert('Audio capture error\n\n' + msg);
+    throw e;
+  }
+}
+
+function stopAudioCapture() {
+  if (workletNode) { workletNode.disconnect(); workletNode = null; }
+  if (audioContext) { audioContext.close(); audioContext = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  const hv = document.querySelector('video[style*="display: none"]');
+  if (hv) hv.remove();
+  capDot.className = 'dot off';
+  console.log('[Audio] Stopped');
+}
+
+// ---------------------------------------------------------------------------
+// WebSocket
+// ---------------------------------------------------------------------------
+function connectWebSocket() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`);
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = async () => {
+    console.log('[WS] Connected');
+    gemDot.className = 'dot on';
+    try { await startAudioCapture(); } catch (e) { stopTranslator(); }
+  };
+
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      if (data.type === 'pong') return;
+      appendTranslation(data.en_text, data.ru_text, data.timestamp);
+    } catch (e) { /* ignore */ }
+  };
+
+  ws.onclose = () => {
+    console.log('[WS] Disconnected');
+    gemDot.className = 'dot off';
+    if (running) setTimeout(() => { if (running) connectWebSocket(); }, 2000);
+  };
+
+  ws.onerror = () => {};
+}
+
+// ---------------------------------------------------------------------------
+// Streaming subtitle display — append mode
+// ---------------------------------------------------------------------------
+function appendTranslation(enText, ruText, timestamp) {
+  const es = document.getElementById('emptyState');
+  if (es) es.remove();
+
+  // Show blocks on first result
+  if (ruBlock.style.display === 'none') {
+    ruBlock.style.display = 'block';
+    enBlock.style.display = showEn ? 'block' : 'none';
+  }
+
+  // Append RU text — continuous flow
+  if (ruText) {
+    ruBuffer += ruText;
+    renderRuText();
+  }
+
+  // Append EN text (separate buffer)
+  if (enText) {
+    enBuffer += enText + ' ';
+    renderEnText();
+  }
+
+  // Latency
+  if (timestamp) {
+    const delay = (Date.now() / 1000 - timestamp).toFixed(1);
+    latencyEl.textContent = `~${delay}s`;
+  }
+
+  // Stats
+  receivedResults++;
+  if (receivedResults % 20 === 0) {
+    chunkInfo.textContent = `rx:${receivedResults} tx:${sentChunks}`;
+  }
+}
+
+function renderRuText() {
+  // Insert line break at sentence endings for readability
+  let display = ruBuffer.replace(/([.!?])\s+/g, '$1\n');
+  ruText.innerHTML = escapeHtml(display) + '<span class="cursor"></span>';
+  transArea.scrollTop = transArea.scrollHeight;
+}
+
+function renderEnText() {
+  let display = enBuffer.replace(/([.!?])\s+/g, '$1\n');
+  enText.textContent = display;
+  if (showEn) enText.scrollTop = enText.scrollHeight;
+}
+
+function toggleEnglish() {
+  showEn = !showEn;
+  showEnCheck.checked = showEn;
+  if (enBlock) enBlock.style.display = showEn ? 'block' : 'none';
+  if (showEn) {
+    enText.className = 'en-text visible';
+    enToggle.className = 'en-toggle open';
+    renderEnText();
+  } else {
+    enText.className = 'en-text';
+    enToggle.className = 'en-toggle';
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// ---------------------------------------------------------------------------
+// Start / Stop
+// ---------------------------------------------------------------------------
+async function startTranslator() {
+  if (running) return;
+  startBtn.disabled = true;
+
+  try {
+    const resp = await fetch('/api/start-browser', { method: 'POST' });
+    const data = await resp.json();
+    if (data.status !== 'ok') { alert(data.message); startBtn.disabled = false; return; }
+
+    running = true;
+    stopBtn.disabled = false;
+    ruBuffer = '';
+    enBuffer = '';
+    sentChunks = 0;
+    receivedResults = 0;
+    connectWebSocket();
+    console.log('[App] Started');
+  } catch (e) {
+    alert('Connection error: ' + e.message);
+    startBtn.disabled = false;
+  }
+}
+
+async function stopTranslator() {
+  running = false;
+  stopBtn.disabled = true;
+  stopAudioCapture();
+  if (ws) { ws.close(); ws = null; }
+  try { await fetch('/api/stop', { method: 'POST' }); } catch (e) {}
+  capDot.className = 'dot off';
+  gemDot.className = 'dot off';
+  startBtn.disabled = false;
+  latencyEl.textContent = '';
+  chunkInfo.textContent = '';
+  console.log('[App] Stopped');
+}
+
+// Periodic stats
+setInterval(async () => { try { await fetch('/api/status'); } catch (e) {} }, 5000);
+</script>
+</body>
+</html>
