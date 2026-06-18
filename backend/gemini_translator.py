@@ -20,6 +20,7 @@ class TranslationResult:
     output_text: str      # Переведённый текст (русский)
     output_lang: str      # Язык перевода (обычно "ru")
     timestamp: float      # Время получения (asyncio loop time)
+    audio_data: bytes | None = None  # PCM 24kHz Int16 — синтезированный голос
 
     def to_dict(self) -> dict:
         return {
@@ -28,6 +29,7 @@ class TranslationResult:
             "ru_text": self.output_text,
             "ru_lang": self.output_lang,
             "timestamp": self.timestamp,
+            "has_audio": self.audio_data is not None,
         }
 
 
@@ -150,11 +152,12 @@ class GeminiTranslator:
                 if content is None:
                     continue
 
-                # Извлекаем транскрипцию (на уровне content, НЕ model_turn!)
+                # Извлекаем транскрипцию
                 input_text = ""
                 input_lang = ""
                 output_text = ""
                 output_lang = ""
+                audio_data = None
 
                 if content.input_transcription:
                     input_text = content.input_transcription.text or ""
@@ -163,18 +166,26 @@ class GeminiTranslator:
                     output_text = content.output_transcription.text or ""
                     output_lang = content.output_transcription.language_code or ""
 
-                if input_text or output_text:
+                # Извлекаем аудио (24kHz PCM от Gemini TTS)
+                if content.model_turn:
+                    for part in (content.model_turn.parts or []):
+                        if part.inline_data and part.inline_data.data:
+                            audio_data = part.inline_data.data
+                            break
+
+                if input_text or output_text or audio_data:
+                    if audio_data and self._sent_count % 50 == 0:  # Log every ~5s
+                        print(f"[Gemini] Audio chunk: {len(audio_data)} bytes")
                     result = TranslationResult(
                         input_text=input_text,
                         input_lang=input_lang,
                         output_text=output_text,
                         output_lang=output_lang,
                         timestamp=loop.time(),
+                        audio_data=audio_data,
                     )
                     try:
                         self.result_queue.put_nowait(result)
-                        print(f"[GeminiTranslator] EN: {input_text[:80]}...")
-                        print(f"[GeminiTranslator] RU: {output_text[:80]}...")
                     except asyncio.QueueFull:
                         pass
 
@@ -182,4 +193,4 @@ class GeminiTranslator:
             pass
         except Exception as e:
             if self._running:
-                print(f"[GeminiTranslator] Ошибка получения: {e}")
+                print(f"[Gemini] Receive error: {e}")

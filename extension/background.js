@@ -56,6 +56,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ active: videoSyncActive, delayMs: videoDelayMs });
       break;
 
+    case 'VOICE_TOGGLE':
+      chrome.runtime.sendMessage({ type: 'VOICE_TOGGLE', enable: msg.enable }).catch(() => {});
+      sendResponse({ ok: true });
+      break;
+
+    case 'VOLUME':
+      // Relay volume change to offscreen
+      chrome.runtime.sendMessage({ type: 'VOLUME', target: msg.target, level: msg.level }).catch(() => {});
+      break;
+
     case 'OFFSCREEN_LOG':
       addLog('[OS] ' + msg.text);
       break;
@@ -313,6 +323,34 @@ function createOverlay() {
   titleSpan.style.cssText = 'flex:1;pointer-events:none';
   header.appendChild(titleSpan);
 
+  // Original volume
+  const origDown = document.createElement('button');
+  origDown.textContent = 'O-';
+  origDown.title = 'Original volume down';
+  origDown.style.cssText = 'cursor:pointer;background:rgba(255,255,255,0.1);color:#ffa726;border:1px solid rgba(255,167,38,0.3);border-radius:3px;font-size:9px;padding:1px 4px';
+  origDown.addEventListener('click', function(e){ e.stopPropagation(); changeVolume('orig', -0.1); });
+  header.appendChild(origDown);
+  const origUp = document.createElement('button');
+  origUp.textContent = 'O+';
+  origUp.title = 'Original volume up';
+  origUp.style.cssText = 'cursor:pointer;background:rgba(255,255,255,0.1);color:#ffa726;border:1px solid rgba(255,167,38,0.3);border-radius:3px;font-size:9px;padding:1px 4px';
+  origUp.addEventListener('click', function(e){ e.stopPropagation(); changeVolume('orig', 0.1); });
+  header.appendChild(origUp);
+
+  // Voice volume
+  const voiceDown = document.createElement('button');
+  voiceDown.textContent = 'V-';
+  voiceDown.title = 'Voice volume down';
+  voiceDown.style.cssText = 'cursor:pointer;background:rgba(255,255,255,0.1);color:#ce93d8;border:1px solid rgba(206,147,216,0.3);border-radius:3px;font-size:9px;padding:1px 4px';
+  voiceDown.addEventListener('click', function(e){ e.stopPropagation(); changeVolume('voice', -0.1); });
+  header.appendChild(voiceDown);
+  const voiceUp = document.createElement('button');
+  voiceUp.textContent = 'V+';
+  voiceUp.title = 'Voice volume up';
+  voiceUp.style.cssText = 'cursor:pointer;background:rgba(255,255,255,0.1);color:#ce93d8;border:1px solid rgba(206,147,216,0.3);border-radius:3px;font-size:9px;padding:1px 4px';
+  voiceUp.addEventListener('click', function(e){ e.stopPropagation(); changeVolume('voice', 0.1); });
+  header.appendChild(voiceUp);
+
   // A- button
   const fontDown = document.createElement('button');
   fontDown.textContent = 'A-';
@@ -337,6 +375,30 @@ function createOverlay() {
   var enVisible = false;
   enToggle.addEventListener('click', function(e){ e.stopPropagation(); enVisible=!enVisible; var el=document.getElementById('mt-en-line'); if(el){ if(enVisible){ el.style.maxHeight='60px';el.style.overflow='auto';el.style.padding='2px 10px 6px';enToggle.style.color='#4fc3f7';enToggle.style.borderColor='rgba(79,195,247,0.3)'; }else{ el.style.maxHeight='0';el.style.overflow='hidden';el.style.padding='0 10px';enToggle.style.color='#aaa';enToggle.style.borderColor='rgba(255,255,255,0.15)'; } } });
   header.appendChild(enToggle);
+
+  // Voice toggle button
+  const voiceToggle = document.createElement('button');
+  voiceToggle.textContent = 'Voice';
+  voiceToggle.title = 'Toggle translated voice playback';
+  voiceToggle.style.cssText = 'cursor:pointer;background:rgba(255,255,255,0.1);color:#aaa;border:1px solid rgba(255,255,255,0.15);border-radius:3px;font-size:10px;padding:1px 5px';
+  var voiceOn = false;
+  voiceToggle.addEventListener('click', function(e){
+    e.stopPropagation();
+    voiceOn = !voiceOn;
+    if (voiceOn) {
+      voiceToggle.style.color = '#ce93d8';
+      voiceToggle.style.borderColor = 'rgba(206,147,216,0.4)';
+      voiceToggle.textContent = 'Voice:ON';
+    } else {
+      voiceToggle.style.color = '#aaa';
+      voiceToggle.style.borderColor = 'rgba(255,255,255,0.15)';
+      voiceToggle.textContent = 'Voice';
+    }
+    if (typeof chrome !== 'undefined' && chrome.runtime) {
+      chrome.runtime.sendMessage({ type: 'VOICE_TOGGLE', enable: voiceOn });
+    }
+  });
+  header.appendChild(voiceToggle);
 
   // Sync toggle button (YouTube only)
   var isYouTube = location.hostname.includes('youtube.com') || location.hostname.includes('youtu.be');
@@ -372,6 +434,17 @@ function createOverlay() {
   closeBtn.style.cssText = 'cursor:pointer;color:#ef5350;font-size:18px;line-height:1;padding:0 3px;font-weight:bold';
   closeBtn.addEventListener('click', function(e){ e.stopPropagation(); var ov=document.getElementById('mt-overlay'); if(ov)ov.remove(); if(typeof chrome!=='undefined'&&chrome.runtime)chrome.runtime.sendMessage({type:'STOP'}); });
   header.appendChild(closeBtn);
+
+  // Volume helper — sends message to background -> offscreen
+  var _origVol = 1.0;
+  var _voiceVol = 1.2;
+  function changeVolume(target, delta) {
+    if (target === 'orig') { _origVol = Math.max(0, Math.min(2, _origVol + delta)); }
+    if (target === 'voice') { _voiceVol = Math.max(0, Math.min(2, _voiceVol + delta)); }
+    if (typeof chrome !== 'undefined' && chrome.runtime) {
+      chrome.runtime.sendMessage({ type: 'VOLUME', target: target, level: target === 'orig' ? _origVol : _voiceVol });
+    }
+  }
 
   // Drag logic
   var dragging=false, dx=0, dy=0;

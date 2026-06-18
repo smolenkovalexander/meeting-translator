@@ -81,7 +81,11 @@ async def broadcast_results():
             disconnected = []
             for ws in _connected_clients:
                 try:
+                    # Text (JSON) — always
                     await ws.send_text(data)
+                    # Audio (binary PCM 24kHz) — if present
+                    if result.audio_data and len(result.audio_data) > 0:
+                        await ws.send_bytes(result.audio_data)
                 except Exception:
                     disconnected.append(ws)
 
