@@ -8,6 +8,8 @@ const logs = [];
 let activeTabId = null;
 let overlayInjected = false;
 let serverStarting = false;
+let videoSyncActive = false;
+let videoDelayMs = 2000;  // target delay, updated from actual translation latency
 
 function addLog(msg) {
   logs.push(msg);
@@ -43,7 +45,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
 
     case 'TRANSLATION':
-      if (activeTabId !== null) injectTranslation(activeTabId, msg.ru, msg.en);
+      if (activeTabId !== null) injectTranslation(activeTabId, msg.ru, msg.en, msg.timestamp);
+      break;
+
+    case 'VIDEO_SYNC':
+      toggleVideoSync(msg.enable).then(() => sendResponse({ ok: true }));
+      return true;
+
+    case 'VIDEO_SYNC_STATE':
+      sendResponse({ active: videoSyncActive, delayMs: videoDelayMs });
       break;
 
     case 'OFFSCREEN_LOG':
@@ -136,6 +146,12 @@ async function stopCapture() {
   await chrome.storage.session.remove(STORAGE_KEY);
 
   if (activeTabId !== null) {
+    // Disable video sync
+    chrome.scripting.executeScript({
+      target: { tabId: activeTabId },
+      func: disableVideoSync
+    }).catch(() => {});
+    // Remove overlay
     chrome.scripting.executeScript({
       target: { tabId: activeTabId },
       func: () => { const el = document.getElementById('mt-overlay'); if (el) el.remove(); }
@@ -143,6 +159,7 @@ async function stopCapture() {
     activeTabId = null;
   }
   overlayInjected = false;
+  videoSyncActive = false;
 
   // Also stop server
   await stopServer();
@@ -151,7 +168,7 @@ async function stopCapture() {
 // ---------------------------------------------------------------------------
 // Инжекция перевода в DOM
 // ---------------------------------------------------------------------------
-function injectTranslation(tabId, ru, en) {
+function injectTranslation(tabId, ru, en, timestamp) {
   if (!overlayInjected) {
     chrome.scripting.executeScript({
       target: { tabId },
@@ -159,10 +176,21 @@ function injectTranslation(tabId, ru, en) {
     }).then(() => {
       overlayInjected = true;
       addLog('Overlay injected');
-      appendToTab(tabId, ru, en);
     }).catch(e => addLog('ERROR Overlay: ' + e.message));
-  } else {
-    appendToTab(tabId, ru, en);
+  }
+  appendToTab(tabId, ru, en);
+
+  // Update video delay from actual latency
+  if (videoSyncActive && timestamp) {
+    const measured = Date.now() - timestamp * 1000;  // timestamp is in seconds
+    if (measured > 500 && measured < 10000) {
+      videoDelayMs = Math.round(measured);
+      chrome.scripting.executeScript({
+        target: { tabId },
+        func: applyVideoDelay,
+        args: [videoDelayMs]
+      }).catch(() => {});
+    }
   }
 }
 
@@ -175,8 +203,95 @@ function appendToTab(tabId, ru, en) {
 }
 
 // ---------------------------------------------------------------------------
+// Video Sync — задержка видео для синхронизации с переводом
+// ---------------------------------------------------------------------------
+async function toggleVideoSync(enable) {
+  if (activeTabId === null) return;
+
+  // Only works on YouTube (video element API)
+  const tab = await chrome.tabs.get(activeTabId).catch(() => null);
+  const isYouTube = tab && tab.url && (tab.url.includes('youtube.com') || tab.url.includes('youtu.be'));
+  if (!isYouTube) {
+    addLog('Video sync: only works on YouTube');
+    return;
+  }
+
+  videoSyncActive = enable;
+  if (enable) {
+    addLog('Video sync: ON (delay ' + videoDelayMs + 'ms)');
+    await chrome.scripting.executeScript({
+      target: { tabId: activeTabId },
+      func: enableVideoSync,
+      args: [videoDelayMs]
+    }).catch(e => addLog('Sync error: ' + e.message));
+  } else {
+    addLog('Video sync: OFF');
+    await chrome.scripting.executeScript({
+      target: { tabId: activeTabId },
+      func: disableVideoSync
+    }).catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Функции для executeScript (выполняются в контексте страницы)
 // ---------------------------------------------------------------------------
+function enableVideoSync(initialDelayMs) {
+  if (window.__mt_sync_timer) { clearInterval(window.__mt_sync_timer); }
+
+  var video = document.querySelector('video');
+  if (!video) return;
+
+  window.__mt_sync_target = (initialDelayMs || 2000) / 1000; // seconds
+  window.__mt_sync_active = true;
+
+  // Pause briefly to build initial buffer
+  var origTime = video.currentTime;
+  video.pause();
+
+  var delayInd = document.getElementById('mt-delay');
+  if (delayInd) { delayInd.style.display = 'block'; delayInd.textContent = 'Sync...'; }
+
+  setTimeout(function() {
+    if (!window.__mt_sync_active) return;
+    video.currentTime = origTime; // replay from paused point
+    video.playbackRate = 1.0;
+    video.play();
+    if (delayInd) delayInd.textContent = 'OK ' + (window.__mt_sync_target).toFixed(1) + 's';
+    setTimeout(function() { if (delayInd) delayInd.style.display = 'none'; }, 3000);
+  }, window.__mt_sync_target * 1000);
+}
+
+function disableVideoSync() {
+  window.__mt_sync_active = false;
+  if (window.__mt_sync_timer) { clearInterval(window.__mt_sync_timer); }
+  var video = document.querySelector('video');
+  if (video) { video.playbackRate = 1.0; }
+  var delayInd = document.getElementById('mt-delay');
+  if (delayInd) delayInd.style.display = 'none';
+}
+
+function applyVideoDelay(delayMs) {
+  if (!window.__mt_sync_active) return;
+  window.__mt_sync_target = delayMs / 1000; // ms -> seconds
+
+  var video = document.querySelector('video');
+  if (!video || video.paused) return;
+
+  // Re-sync: pause briefly, then resume
+  var origTime = video.currentTime;
+  video.pause();
+  var delayInd = document.getElementById('mt-delay');
+  if (delayInd) { delayInd.style.display = 'block'; delayInd.textContent = (delayMs/1000).toFixed(1) + 's'; }
+
+  setTimeout(function() {
+    if (!window.__mt_sync_active) return;
+    video.currentTime = origTime;
+    video.playbackRate = 1.0;
+    video.play();
+    setTimeout(function() { if (delayInd) delayInd.style.display = 'none'; }, 2000);
+  }, window.__mt_sync_target * 1000);
+}
 function createOverlay() {
   // Clean up stale handlers
   document.onmousemove = null;
@@ -194,7 +309,7 @@ function createOverlay() {
   header.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 8px;cursor:move;background:rgba(255,255,255,0.06);border-radius:8px 8px 0 0;flex-shrink:0;font-size:11px;color:#888;user-select:none';
 
   const titleSpan = document.createElement('span');
-  titleSpan.textContent = 'Translator EN>RU';
+  titleSpan.textContent = 'Translator v2';
   titleSpan.style.cssText = 'flex:1;pointer-events:none';
   header.appendChild(titleSpan);
 
@@ -222,6 +337,33 @@ function createOverlay() {
   var enVisible = false;
   enToggle.addEventListener('click', function(e){ e.stopPropagation(); enVisible=!enVisible; var el=document.getElementById('mt-en-line'); if(el){ if(enVisible){ el.style.maxHeight='60px';el.style.overflow='auto';el.style.padding='2px 10px 6px';enToggle.style.color='#4fc3f7';enToggle.style.borderColor='rgba(79,195,247,0.3)'; }else{ el.style.maxHeight='0';el.style.overflow='hidden';el.style.padding='0 10px';enToggle.style.color='#aaa';enToggle.style.borderColor='rgba(255,255,255,0.15)'; } } });
   header.appendChild(enToggle);
+
+  // Sync toggle button (YouTube only)
+  var isYouTube = location.hostname.includes('youtube.com') || location.hostname.includes('youtu.be');
+  if (isYouTube) {
+    const syncToggle = document.createElement('button');
+    syncToggle.textContent = 'Sync';
+    syncToggle.title = 'Delay video to sync with translation';
+    syncToggle.style.cssText = 'cursor:pointer;background:rgba(255,255,255,0.1);color:#aaa;border:1px solid rgba(255,255,255,0.15);border-radius:3px;font-size:10px;padding:1px 5px';
+    var syncOn = false;
+    syncToggle.addEventListener('click', function(e){
+      e.stopPropagation();
+      syncOn = !syncOn;
+      if (syncOn) {
+        syncToggle.style.color = '#ffa726';
+        syncToggle.style.borderColor = 'rgba(255,167,38,0.4)';
+        syncToggle.textContent = 'Sync:ON';
+      } else {
+        syncToggle.style.color = '#aaa';
+        syncToggle.style.borderColor = 'rgba(255,255,255,0.15)';
+        syncToggle.textContent = 'Sync';
+      }
+      if (typeof chrome !== 'undefined' && chrome.runtime) {
+        chrome.runtime.sendMessage({ type: 'VIDEO_SYNC', enable: syncOn });
+      }
+    });
+    header.appendChild(syncToggle);
+  }
 
   // Close button
   const closeBtn = document.createElement('span');
@@ -252,6 +394,12 @@ function createOverlay() {
   ruLine.style.cssText = 'color:#a5d6a7;font-size:16px;line-height:1.45;padding:6px 10px;white-space:pre-wrap;word-wrap:break-word;overflow-y:auto;flex:1';
   ruLine.style.fontSize = '16px';
   overlay.appendChild(ruLine);
+
+  // Delay indicator (hidden until sync active)
+  const delayInd = document.createElement('div');
+  delayInd.id = 'mt-delay';
+  delayInd.style.cssText = 'display:none;position:absolute;top:-20px;right:8px;background:rgba(255,167,38,0.9);color:#000;font-size:10px;padding:1px 6px;border-radius:3px;font-weight:600';
+  overlay.appendChild(delayInd);
 
   // === EN text line (hidden) ===
   const enLine = document.createElement('div');

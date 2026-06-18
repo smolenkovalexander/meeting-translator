@@ -88,7 +88,8 @@ function connectWS(backendUrl) {
         chrome.runtime.sendMessage({
           type: 'TRANSLATION',
           ru: data.ru_text || '',
-          en: data.en_text || ''
+          en: data.en_text || '',
+          timestamp: data.timestamp || 0
         }).catch(() => {});
       } catch(e) {}
     };
