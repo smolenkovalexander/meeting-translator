@@ -4,51 +4,51 @@
 <meta charset="UTF-8">
 <style>
   body {
-    width: 240px;
+    width: 260px;
     padding: 14px;
     font-family: 'Segoe UI', system-ui, sans-serif;
     font-size: 13px;
     background: #1a1a1a;
     color: #e0e0e0;
   }
-  h2 {
-    font-size: 15px;
-    margin: 0 0 12px;
-    color: #fff;
-  }
-  .status {
-    font-size: 11px;
-    color: #888;
-    margin-bottom: 10px;
-  }
-  .status .dot {
-    width: 7px; height: 7px;
-    border-radius: 50%;
-    display: inline-block;
-    margin-right: 4px;
-  }
+  h2 { font-size: 15px; margin: 0 0 10px; color: #fff; }
+  .status { font-size: 11px; color: #888; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
   .dot.on { background: #66bb6a; }
   .dot.off { background: #ef5350; }
+  .dot.wait { background: #ffa726; animation: pulse 0.8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
   button {
-    width: 100%;
-    padding: 8px;
-    border: none;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    margin-bottom: 6px;
+    width: 100%; padding: 8px; border: none; border-radius: 6px;
+    font-size: 13px; font-weight: 600; cursor: pointer; margin-bottom: 6px;
   }
   .btn-start { background: #7c4dff; color: #fff; }
   .btn-start:hover { filter: brightness(1.2); }
   .btn-stop { background: #ef5350; color: #fff; }
   .btn-stop:hover { filter: brightness(1.2); }
   button:disabled { opacity: 0.4; cursor: not-allowed; }
-  .hint {
-    font-size: 10px;
-    color: #666;
-    margin-top: 8px;
-    text-align: center;
+  .hint { font-size: 10px; color: #666; text-align: center; margin-bottom: 8px; }
+
+  /* Status bar */
+  #progressBar {
+    width: 100%; height: 3px; background: #333; border-radius: 2px;
+    margin: 8px 0; display: none; overflow: hidden;
+  }
+  #progressFill {
+    height: 100%; width: 0%; background: #7c4dff;
+    transition: width 0.3s;
+    animation: shimmer 1.5s infinite;
+  }
+  @keyframes shimmer {
+    0% { background-position: -200px 0; }
+    100% { background-position: 200px 0; }
+  }
+  #stepText {
+    font-size: 10px; color: #888; margin-bottom: 8px; display: none; text-align: center;
+  }
+  #logArea {
+    font-size: 10px; color: #666; max-height: 80px; overflow-y: auto;
+    border-top: 1px solid #333; padding-top: 6px; margin-top: 6px; display: none;
   }
 </style>
 </head>
@@ -56,11 +56,14 @@
 <h2>Translator EN&rarr;RU</h2>
 <div class="status">
   <span id="statusDot" class="dot off"></span>
-  <span id="statusText">Idle</span>
+  <span id="statusText">Ready</span>
 </div>
+<div id="stepText"></div>
+<div id="progressBar"><div id="progressFill"></div></div>
 <button id="startBtn" class="btn-start">Start</button>
 <button id="stopBtn" class="btn-stop" disabled>Stop</button>
-<div class="hint">Works on any tab with English audio</div>
+<div class="hint" id="hintText">Auto-starts Python server + translation</div>
+<div id="logArea"></div>
 <script src="popup.js"></script>
 </body>
 </html>

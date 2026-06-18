@@ -3,7 +3,7 @@
   "name": "Meeting Translator EN->RU",
   "version": "1.0",
   "description": "Real-time English-to-Russian translation overlay for online meetings",
-  "permissions": ["tabCapture", "activeTab", "offscreen", "storage", "scripting", "tabs"],
+  "permissions": ["tabCapture", "activeTab", "offscreen", "storage", "scripting", "tabs", "nativeMessaging"],
   "host_permissions": ["http://localhost:8000/*", "ws://localhost:8000/*", "<all_urls>"],
   "background": {
     "service_worker": "background.js"
