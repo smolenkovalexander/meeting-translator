@@ -88,7 +88,6 @@ def start_server():
     debug("Server did not start in time")
     return {"status": "error", "message": "Server did not start within 15 seconds"}
 
-
 def stop_server():
     global server_process
     if server_process:
