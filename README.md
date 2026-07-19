@@ -61,18 +61,40 @@ python backend/main.py
                                             [Браузер — субтитры]
 ```
 
+### Chrome Extension (опционально)
+
+Для захвата аудио из вкладки браузера (лучше, чем WASAPI loopback):
+
+1. Открыть Chrome → `chrome://extensions`
+2. Включить **Developer mode**
+3. Нажать **Load unpacked** → выбрать `meeting-translator/extension`
+4. Запустить `native_host/install.bat` (установка Native Messaging host)
+5. **Перезапустить Chrome** (обязательно!)
+6. Открыть вкладку с английским аудио → кликнуть иконку расширения → **Start**
+
 ## Структура проекта
 
 ```
 meeting-translator/
 ├── backend/
 │   ├── main.py              # FastAPI сервер
-│   ├── audio_capture.py     # Захват системного аудио
-│   ├── gemini_translator.py # Клиент Gemini Live Translate
+│   ├── audio_capture.py     # Захват системного аудио (WASAPI)
+│   ├── gemini_translator.py # Клиент Gemini Live Translate API
 │   ├── requirements.txt
-│   └── .env.example
+│   └── .env.example         # Шаблон для API-ключа
 ├── frontend/
-│   └── index.html           # Веб-интерфейс
+│   └── index.html           # Веб-интерфейс субтитров
+├── extension/               # Chrome Extension (tab audio capture)
+│   ├── content.js           # Оверлей на странице
+│   ├── offscreen.js         # AudioWorklet захват
+│   ├── popup.js             # Popup управление
+│   └── README.md            # Инструкция установки
+├── native_host/             # Native Messaging Host (автозапуск)
+│   ├── install.bat          # Установщик
+│   └── native_host.py       # Сервер native messaging
+├── docs/
+│   └── lessons-learned.md   # Архитектурные инсайты и баги
+├── start.bat                # Быстрый запуск
 └── README.md
 ```
 
