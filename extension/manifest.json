@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Meeting Translator EN->RU",
-  "version": "1.0",
+  "version": "1.1",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzBq4wyHx+rMKsWESZ89ETC7718VL15WXiRm1U03ziv609wXd9DU+guf1yHeUUU6Ex08t/ou1v5eFfV6pjW5BuaUPc2HHaylvY410IOMdZTvQhvj/Ri1dm25E1ljAM3otc9+oYODwBz39uPpeWziHtMvW3BaFqhpdfnbkKNge54lPItFMiNMb4GqjHkglYd4mxL80dNNumhEu0PDMIrZUXXKbJI+wl/Q/5sZkPTepnqhAEahaQVJ3O2aeicjRbkToJ7Nzgzyq7TotEL0yuJ3xbNX9KzPyWvso803RbDMxMko9hLUbocIQYBVRVIn4mCJZj1EMWTMkIm8NSESNV0lhiwIDAQAB",
   "description": "Real-time English-to-Russian translation overlay for online meetings",
   "permissions": ["tabCapture", "activeTab", "offscreen", "storage", "scripting", "tabs", "nativeMessaging"],
   "host_permissions": ["http://localhost:8000/*", "ws://localhost:8000/*", "<all_urls>"],
