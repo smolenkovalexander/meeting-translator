@@ -36,8 +36,7 @@ echo     "-u",
 echo     "%HOST_DIR:\=\\%native_host.py"
 echo   ],
 echo   "allowed_origins": [
-echo     "chrome-extension://bbebgjongifoafaooilgghpnjopemhig/",
-echo     "chrome-extension://jppkhhllnihidmjpopbmbeklmamdjkce/"
+echo     "chrome-extension://bbebgjongifoafaooilgghpnjopemhig/"
 echo   ]
 echo }
 ) > "%MANIFEST%"
