@@ -8,7 +8,7 @@ echo   Meeting Translator - Native Messaging Host Installer
 echo ============================================================
 echo.
 
-:: Find Python executable
+:: Find Python executable (use pythonw.exe — no console window, works better with native messaging)
 set "PYTHON_EXE="
 for /f "tokens=*" %%i in ('where python 2^>nul') do (
     if not defined PYTHON_EXE set "PYTHON_EXE=%%i"
@@ -18,6 +18,8 @@ if not defined PYTHON_EXE (
     pause
     exit /b 1
 )
+:: Use pythonw.exe instead of python.exe for native messaging compatibility
+set "PYTHON_EXE=%PYTHON_EXE:python.exe=pythonw.exe%"
 echo Python: %PYTHON_EXE%
 
 :: Create manifest directory
