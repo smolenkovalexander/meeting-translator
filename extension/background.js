@@ -104,15 +104,18 @@ async function ensureServerRunning() {
     const result = await sendNativeMessage({ action: 'start' });
     if (result.status === 'ok' || result.status === 'already_running') {
       addLog('Server ready');
-    } else {
-      throw new Error(result.message || 'Server start failed');
+      serverStarting = false;
+      return;
     }
+    throw new Error(result.message || 'Server start failed');
   } catch (e) {
     serverStarting = false;
-    throw new Error('Cannot start server: ' + e.message +
-      '\n\nRun install.bat from native_host folder first.');
+    // Native messaging blocked by corporate policy — tell user to start manually
+    throw new Error(
+      'Server is not running. Please start it manually:\n\n' +
+      'Run: meeting-translator\\start.bat\n\n' +
+      'Then click Start again.');
   }
-  serverStarting = false;
 }
 
 async function stopServer() {
@@ -120,7 +123,8 @@ async function stopServer() {
     await sendNativeMessage({ action: 'stop' });
     addLog('Server stopped');
   } catch (e) {
-    addLog('Server stop: ' + e.message);
+    // Native messaging may be blocked — server will be stopped manually
+    addLog('Note: stop server manually if needed (Ctrl+C in server window)');
   }
 }
 

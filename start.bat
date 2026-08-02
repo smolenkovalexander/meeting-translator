@@ -36,6 +36,6 @@ echo ============================================================
 echo.
 start "" http://localhost:8000
 
-python backend/main.py
+C:\Python312\python.exe -u backend/main.py
 
 pause
