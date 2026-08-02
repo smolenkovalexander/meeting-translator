@@ -148,6 +148,8 @@ if __name__ == "__main__":
 
             debug(f"Sending: {result.get('status', '?')}")
             send_message(result)
+            debug("Done, exiting")
+            break
     except Exception as e:
         debug(f"FATAL: {e}\n{traceback.format_exc()}")
         try:
