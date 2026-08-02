@@ -8,35 +8,17 @@ echo   Meeting Translator - Native Messaging Host Installer
 echo ============================================================
 echo.
 
-:: Find Python executable (use pythonw.exe — no console window, works better with native messaging)
-set "PYTHON_EXE="
-for /f "tokens=*" %%i in ('where python 2^>nul') do (
-    if not defined PYTHON_EXE set "PYTHON_EXE=%%i"
-)
-if not defined PYTHON_EXE (
-    echo ERROR: Python not found in PATH!
-    pause
-    exit /b 1
-)
-:: Use pythonw.exe instead of python.exe for native messaging compatibility
-set "PYTHON_EXE=%PYTHON_EXE:python.exe=pythonw.exe%"
-echo Python: %PYTHON_EXE%
-
 :: Create manifest directory
 if not exist "%APPDATA%\meeting-translator" mkdir "%APPDATA%\meeting-translator"
 
-:: Create manifest JSON
+:: Create manifest JSON (uses native_host.bat as launcher — most reliable on Windows)
 echo Creating native messaging manifest...
 (
 echo {
 echo   "name": "com.meetingtranslator.native_host",
 echo   "description": "Meeting Translator server launcher",
-echo   "path": "%PYTHON_EXE:\=\\%",
+echo   "path": "%HOST_DIR:\=\\%native_host.bat",
 echo   "type": "stdio",
-echo   "args": [
-echo     "-u",
-echo     "%HOST_DIR:\=\\%native_host.py"
-echo   ],
 echo   "allowed_origins": [
 echo     "chrome-extension://bbebgjongifoafaooilgghpnjopemhig/"
 echo   ]
